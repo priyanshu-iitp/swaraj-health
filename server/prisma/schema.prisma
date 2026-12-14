@@ -1,0 +1,111 @@
+
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  PATIENT
+  DOCTOR
+  HOSPITAL_ADMIN
+  LAB_ADMIN
+  PHARMACY_ADMIN
+  SEVA_MITRA
+  PLATFORM_ADMIN
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum BedType {
+  GENERAL
+  ICU
+  OXYGEN
+  EMERGENCY
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  phone        String?  @unique
+  passwordHash String
+  role         UserRole @default(PATIENT)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  doctorProfile     Doctor?
+  patientAppointments Appointment[] @relation("PatientAppointments")
+}
+
+model Hospital {
+  id          String   @id @default(uuid())
+  name        String
+  address     String
+  city        String
+  state       String
+  pincode     String?
+  phone       String?
+  email       String?
+  description String?
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  doctors       Doctor[]
+  bedAvailability BedAvailability[]
+}
+
+model Doctor {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  hospitalId  String?
+  speciality  String
+  qualification String?
+  experience  Int      @default(0)
+  consultationFee Float?
+  available   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hospital     Hospital?     @relation(fields: [hospitalId], references: [id])
+  appointments Appointment[]
+}
+
+model Appointment {
+  id          String            @id @default(uuid())
+  patientId   String
+  doctorId    String
+  scheduledAt DateTime
+  status      AppointmentStatus @default(PENDING)
+  reason      String?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  patient User   @relation("PatientAppointments", fields: [patientId], references: [id])
+  doctor  Doctor @relation(fields: [doctorId], references: [id])
+}
+
+model BedAvailability {
+  id             String   @id @default(uuid())
+  hospitalId     String
+  bedType        BedType
+  totalBeds      Int
+  availableBeds  Int
+  lastUpdated    DateTime @updatedAt
+
+  hospital Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+
+  @@unique([hospitalId, bedType])
+}
